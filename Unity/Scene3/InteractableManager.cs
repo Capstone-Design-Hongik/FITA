@@ -1,9 +1,10 @@
-// 최신화 260508
+// 최신화 260515
 // 최신화내용: AnchorSharing.CreateAndShareAnchor 제거 → 소화전 상대 좌표 WebSocket 방송으로 교체.
 //             OnHydrantSpawnReceived 이벤트 구독 추가. Start/OnDestroy 추가.
 //             SpawnSharedObjectAtAnchor 제거 (HandleHydrantSpawn이 직접 처리).
 //             [추가됨] Prefab 내부(CtrlRoot_Hydrant, CtrlRoot_Faucet)에 씬 오브젝트(노즐, 수건) 의존성 주입 기능 추가.
 //             [추가됨] _faucetDone — faucet(class 0) 이벤트 1회 완료 후 영구 차단
+//             GetSpawnPositionInFrontOfCamera — forward 수평 성분만 사용, 위아래 pitch 각도 무시.
 
 // 스크립트 이름 : InteractableManager.cs
 // 스크립트 기능 : YOLO 탐지 결과를 받아 class id에 따라 인터랙션 Prefab을 생성.
@@ -140,14 +141,22 @@ public class InteractableManager : MonoBehaviour
 
 
     // 함수 이름 : GetSpawnPositionInFrontOfCamera
-    // 함수 기능 : centerEyeCamera 정면 앞 생성 위치 계산 (50cm 아래 보정 포함)
+    // 함수 기능 : centerEyeCamera 수평 정면 앞 생성 위치 계산 (50cm 아래 보정 포함).
+    //             위아래 고개 pitch 각도를 무시하고 수평 방향(Y=0)만 사용.
+    //             아래를 보고 있어도 Prefab이 항상 카메라 앞 정면에 고정 생성됨.
     // 입력 파라미터 : 없음
     // 리턴 타입 : Vector3
     private Vector3 GetSpawnPositionInFrontOfCamera()
     {
+        // forward에서 Y 성분 제거 → 수평 방향만 추출 (pitch 무시)
+        Vector3 flatForward = centerEyeCamera.transform.forward;
+        flatForward.y = 0f;
+        if (flatForward.sqrMagnitude < 1e-6f) flatForward = Vector3.forward;
+        flatForward.Normalize();
+
         Vector3 basePos = centerEyeCamera.transform.position
-                        + centerEyeCamera.transform.forward * forwardSpawnDistance;
-        basePos += centerEyeCamera.transform.up * localVerticalOffset;
+                        + flatForward * forwardSpawnDistance;
+        basePos += Vector3.up * localVerticalOffset;
         basePos += Vector3.down * 0.5f;
         return basePos;
     }

@@ -1,8 +1,11 @@
-// 최신화 260512
+// 최신화 260515
 // 최신화내용: Scene2 PersistentRoot로 이동 — DontDestroyOnLoad 적용.
 //             OnFloorAnchorsReady 이벤트 추가 — 초기 층 앵커 복원 완료 시 발행.
 //             CreateAndBindAnchor에 DontDestroyOnLoad 추가 — 앵커 프리팹이 씬 전환 후에도 유지.
 //             sceneLoaded 이벤트로 centerEyeAnchor 자동 갱신 — Scene3 카메라 교체 대응.
+//             RetryCloudLoadRoutine 추가 — 클라우드 로드 실패/빈 버퍼 시 3초 간격 재시도.
+//             OnFloorAnchorsReady 발행 시점 변경 — Start() 끝이 아닌 첫 앵커 복원 시 발행.
+//             WaitForAnchorsOrTimeout 추가 — 60초 초과 시 앵커 없이 강제 발행(안전 장치).
 
 // 스크립트 이름 : AnchorUtilizer.cs
 // 스크립트 기능 : Scene2 PersistentRoot에 부착. 씬 간 지속되는 앵커 로드 통합 진입점.
@@ -80,6 +83,14 @@ public class AnchorUtilizer : MonoBehaviour
     private bool isRetryRoutineRunning = false;
     private const float RETRY_INTERVAL = 1.0f;
 
+    // 클라우드 로드 재시도
+    private readonly HashSet<int> pendingCloudLoadFloors = new HashSet<int>();
+    private bool isCloudRetryRunning = false;
+    private const float CLOUD_RETRY_INTERVAL = 3.0f;
+
+    // OnFloorAnchorsReady 중복 발행 방지
+    private bool _anchorsReadyFired = false;
+
     private class SlamPendingAnchor
     {
         public OVRSpatialAnchor.UnboundAnchor unbound;
@@ -124,14 +135,16 @@ public class AnchorUtilizer : MonoBehaviour
     }
 
     // 함수 이름 : Start
-    // 함수 기능 : 1초 대기 후 앵커 로드 초기화 시작. 완료 시 OnFloorAnchorsReady 발행.
+    // 함수 기능 : 3초 대기 후 앵커 로드 초기화 시작.
+    //             OnFloorAnchorsReady는 Start() 끝이 아닌 첫 앵커 복원 시 발행 (CreateAndBindAnchor).
+    //             앵커가 60초 내 복원되지 않으면 WaitForAnchorsOrTimeout이 강제 발행.
     // 입력 파라미터 : 없음
     // 리턴 타입 : void (async)
     async void Start()
     {
-        await Task.Delay(1000);
+        await Task.Delay(1000); // Unity/OVR 시스템 초기화 대기
         await InitializeAllAnchors();
-        OnFloorAnchorsReady?.Invoke();
+        StartCoroutine(WaitForAnchorsOrTimeout());
     }
 
     // 함수 이름 : Update
@@ -220,18 +233,22 @@ public class AnchorUtilizer : MonoBehaviour
 
         if (!loadResult.Success)
         {
-            Debug.LogError($"[Utilizer] {floor}층 Group UUID 앵커 로드 실패: {loadResult.Status}\n" +
+            Debug.LogError($"[Utilizer] {floor}층 클라우드 로드 실패: {loadResult.Status}. 재시도 큐 추가.\n" +
                            "Enhanced Spatial Services가 꺼져있으면 Quest 설정 → 개발자 → 공간 데이터에서 활성화하세요.");
             floorsCurrentlyLoading.Remove(floor);
+            pendingCloudLoadFloors.Add(floor);
+            if (!isCloudRetryRunning) StartCoroutine(RetryCloudLoadRoutine());
             return;
         }
 
         if (unboundBuffer.Count == 0)
         {
-            Debug.LogWarning($"[Utilizer] {floor}층 Group UUID [{floorUuid}]에 공유된 앵커 없음. " +
-                             "Host가 먼저 ShareAsync를 완료해야 합니다.");
-            currentlyLoadedFloors.Add(floor);
+            // 서버 응답은 성공이지만 반환된 앵커가 0개 — 일시적 오류 또는 아직 공유되지 않은 상태.
+            // currentlyLoadedFloors에 추가하지 않아 재시도가 차단되지 않도록 함.
+            Debug.LogWarning($"[Utilizer] {floor}층 공유 앵커 0개 수신 (Group UUID: {floorUuid}). 재시도 큐 추가.");
             floorsCurrentlyLoading.Remove(floor);
+            pendingCloudLoadFloors.Add(floor);
+            if (!isCloudRetryRunning) StartCoroutine(RetryCloudLoadRoutine());
             return;
         }
 
@@ -598,6 +615,14 @@ public class AnchorUtilizer : MonoBehaviour
         unbound.BindTo(sa);
         resolvedAnchors.Add(sa);
 
+        // 첫 앵커 복원 시 OnFloorAnchorsReady 발행 — Scene2 → Scene3 전환 조건 해제
+        if (!_anchorsReadyFired)
+        {
+            _anchorsReadyFired = true;
+            Debug.Log("[Utilizer] 첫 앵커 복원 확인 — OnFloorAnchorsReady 발행.");
+            OnFloorAnchorsReady?.Invoke();
+        }
+
         if (!floorAnchors.ContainsKey(floor))
             floorAnchors[floor] = new List<OVRSpatialAnchor>();
         floorAnchors[floor].Add(sa);
@@ -656,5 +681,63 @@ public class AnchorUtilizer : MonoBehaviour
 
         isRetryRoutineRunning = false;
         Debug.Log("[Utilizer] 모든 대기 앵커 Localize 완료.");
+    }
+
+
+    // 함수 이름 : RetryCloudLoadRoutine
+    // 함수 기능 : LoadUnboundSharedAnchorsAsync 실패 또는 빈 버퍼 수신 시 CLOUD_RETRY_INTERVAL(3초)마다 재시도.
+    //             pendingCloudLoadFloors에 등록된 층이 없어질 때까지 반복.
+    //             재시도 중 다시 실패하면 LoadSharedAnchorsByFloor가 pendingCloudLoadFloors에 재추가하므로
+    //             while 루프가 이를 감지해 계속 재시도함.
+    // 입력 파라미터 : 없음
+    // 리턴 타입 : IEnumerator
+    private IEnumerator RetryCloudLoadRoutine()
+    {
+        isCloudRetryRunning = true;
+        Debug.Log("[Utilizer] 클라우드 로드 재시도 루틴 시작.");
+
+        while (pendingCloudLoadFloors.Count > 0)
+        {
+            yield return new WaitForSeconds(CLOUD_RETRY_INTERVAL);
+
+            var floorsToRetry = new List<int>(pendingCloudLoadFloors);
+            pendingCloudLoadFloors.Clear();
+
+            foreach (int floor in floorsToRetry)
+            {
+                floorsCurrentlyLoading.Remove(floor); // 재진입 허용 (currentlyLoadedFloors는 유지)
+                var task = LoadSharedAnchorsByFloor(floor);
+                yield return new WaitUntil(() => task.IsCompleted);
+            }
+        }
+
+        isCloudRetryRunning = false;
+        Debug.Log("[Utilizer] 클라우드 로드 재시도 루틴 완료.");
+    }
+
+
+    // 함수 이름 : WaitForAnchorsOrTimeout
+    // 함수 기능 : 앵커가 1개 이상 복원될 때까지 대기.
+    //             CreateAndBindAnchor에서 _anchorsReadyFired가 true로 설정되면 즉시 종료.
+    //             60초 초과 시 앵커 복원 없이 OnFloorAnchorsReady 강제 발행 (Scene 전환 안전 장치).
+    // 입력 파라미터 : 없음
+    // 리턴 타입 : IEnumerator
+    private IEnumerator WaitForAnchorsOrTimeout()
+    {
+        const float timeout = 60f;
+        float elapsed = 0f;
+
+        while (!_anchorsReadyFired && elapsed < timeout)
+        {
+            yield return new WaitForSeconds(1f);
+            elapsed += 1f;
+        }
+
+        if (!_anchorsReadyFired)
+        {
+            _anchorsReadyFired = true;
+            Debug.LogWarning($"[Utilizer] {timeout}초 초과 — 앵커 복원 없이 OnFloorAnchorsReady 강제 발행.");
+            OnFloorAnchorsReady?.Invoke();
+        }
     }
 }

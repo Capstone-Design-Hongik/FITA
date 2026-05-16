@@ -1,6 +1,7 @@
-// 최신화 260512
+// 최신화 260514
 // 최신화내용: admin 로그인 시 층수 입력 필수화 + initFloor를 AnchorManager.currentFloor에 연동
 //             UserIdNormalizer 제거 — playerId에 원본 문자열 그대로 저장
+//             exhibition 입력 시 Scene_Exhibition으로 전환 후 return 누락 버그 수정
 // 스크립트 이름 : LaunchFlowController.cs
 // 스크립트 기능 : Scene 1 진입 UI. 층수·UserID 입력, 카메라 권한 확인 후 씬 전환
 // 입력 파라미터 : currFloorInput, userIdInput, errorLabel, statusLabel
@@ -25,6 +26,7 @@ public class LaunchFlowController : MonoBehaviour
     [Header("Scene")]
     public string nextSceneName = "Scene2";
     public string adminScene = "Scene_Admin";
+    public string exhibitionScene = "Scene_Exhibition";
 
     void Start()
     {
@@ -86,6 +88,12 @@ public class LaunchFlowController : MonoBehaviour
             // 입력한 층수를 AppStateManager에 저장 → AnchorManager.Start()에서 currentFloor로 적용
             if (AppStateManager.I != null) AppStateManager.I.initFloor = adminFloor;
             SceneManager.LoadScene(adminScene);
+            return;
+        }
+
+        if (rawId == "exhibition")
+        {
+            SceneManager.LoadScene(exhibitionScene);
             return;
         }
 

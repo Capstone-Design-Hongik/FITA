@@ -1,8 +1,6 @@
 // 최신화 260514
 // 최신화내용: UpdateFireVisuals — FindObjectsByType 매 프레임 호출 제거, _anchorCache 기반 캐싱으로 교체.
 //             EndTraining() 후 GoldenTime 카운트다운 정지(StopLocalCountdown) — ServerManager에서 처리.
-//             Fire Effect 위치를 앵커 아래 1.5m로 변경 (기존 앵커 위치 그대로).
-//             Smoke Effect 위치를 앵커 위 1.0m로 변경 (기존 2.2m).
 // 스크립트 이름 : FireManager.cs
 // 스크립트 기능 : 화재 상태 관리. 서버의 fire state 목록과 로컬 activeFires를 동기화하여
 //                 화재 시작(StartIgnitionByUuid) 및 진압(SyncFireState)을 처리.
@@ -270,7 +268,7 @@ public class FireManager : MonoBehaviour
             if (state.fireEffectInstance == null)
             {
                 state.fireEffectInstance = Instantiate(firePrefab, sa.transform);
-                state.fireEffectInstance.transform.localPosition = Vector3.down * 1.5f;
+                state.fireEffectInstance.transform.localPosition = Vector3.zero;
                 float scale = 0.5f + (state.burnProgress * 2.5f);
                 state.fireEffectInstance.transform.localScale = Vector3.one * scale;
             }
@@ -278,7 +276,7 @@ public class FireManager : MonoBehaviour
             if (needSmoke)
             {
                 state.smokeEffectInstance = Instantiate(smokePrefab, sa.transform);
-                state.smokeEffectInstance.transform.position = sa.transform.position + Vector3.up * 1.0f;
+                state.smokeEffectInstance.transform.position = sa.transform.position + Vector3.up * 2.2f;
             }
         }
     }
