@@ -1,0 +1,27 @@
+body {
+    margin: 0;
+    overflow: hidden;
+}
+
+canvas {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1;
+}
+
+#ui-overlay {
+    position: absolute;
+    top: 10%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    pointer-events: none; /* 로고 무시 */
+}
+
+.watermark-logo {
+    width: 200px;
+    height: auto;
+    filter: drop-shadow(2px 2px 5px rgba(0,0,0,0.1)); /* 배경과 분리되는 느낌 */
+}
