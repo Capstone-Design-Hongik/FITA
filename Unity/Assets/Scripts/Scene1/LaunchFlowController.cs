@@ -22,7 +22,8 @@ public class LaunchFlowController : MonoBehaviour
     public GameObject startGateRoot;
 
     [Header("Scene")]   // Scene1(로그인 씬)에서 넘어갈 수 있는 다음 Scene 목록
-    public string nextSceneName = "Scene2"; // UserID 입력 시 -> Scene2
+    public string nextSceneName = "Scene2_Test"; // UserID 입력 시 -> Scene2
+                                                 // 현재 지칭하는 "Scene2_Test"는 Scene2의 파일 상 이름
     public string adminScene = "Scene_Admin";   // "admin" 입력 시 -> Scene_Admin
     public string exhibitionScene = "Scene_Exhibition"; // "exhibition" 입력 시 -> Scene_Exhibition (현재 미사용)
 

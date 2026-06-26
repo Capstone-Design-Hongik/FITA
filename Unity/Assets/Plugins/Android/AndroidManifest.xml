@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:installLocation="auto">
+  <uses-permission android:name="horizonos.permission.HEADSET_CAMERA" /> <!--  <- 251113 추가 --> <uses-permission android:name="com.oculus.permission.USE_BOUNDARYLESS_ANCHOR" /> <!-- <- 260214 추가-->
+  <application android:label="@string/app_name" android:icon="@mipmap/app_icon" android:allowBackup="false">
+    <activity android:theme="@style/Theme.AppCompat.DayNight.NoActionBar" android:configChanges="locale|fontScale|keyboard|keyboardHidden|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode" android:launchMode="singleTask" android:name="com.unity3d.player.UnityPlayerGameActivity" android:excludeFromRecents="true" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+        <category android:name="com.oculus.intent.category.VR" />
+        <category android:name="com.oculus.intent.category.BOUNDARYLESS" /> <!-- <- 260216 추가. Boundary 필요할 시 삭제할 것.-->
+      </intent-filter>
+      <meta-data android:name="com.oculus.vr.focusaware" android:value="true" />
+    </activity>
+    <meta-data android:name="unityplayer.SkipPermissionsDialog" android:value="false" />
+    <meta-data android:name="com.oculus.ossplash.background" android:value="passthrough-contextual" />
+    <meta-data android:name="com.oculus.telemetry.project_guid" android:value="c883a89c-c8dc-4573-b602-0099254c7e38" />
+    <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s" tools:replace="android:value" />
+    <meta-data android:name="com.oculus.handtracking.frequency" android:value="LOW" />
+    <meta-data android:name="com.oculus.noGuardian" android:value="true"/> <!--  <- 260509 추가 (너무 멀리 이동했습니다 알람 X) -->
+  </application>
+  <uses-feature android:name="android.hardware.vr.headtracking" android:version="1" android:required="true" />
+  <uses-permission android:name="com.oculus.permission.USE_ANCHOR_API" />                   <!-- 260413: 로컬 앵커 저장/복원(SaveAnchorAsync, LoadUnboundAnchorsAsync)에 필수 -->
+  <uses-permission android:name="com.oculus.permission.IMPORT_EXPORT_IOT_MAP_DATA" />      <!-- 260413 추가: Meta Cloud 공유(ShareAsync, LoadUnboundSharedAnchorsAsync)에 필수 -->
+  <uses-feature android:name="com.oculus.feature.PASSTHROUGH" android:required="false" />
+  <uses-feature android:name="com.oculus.feature.BOUNDARYLESS_APP" android:required="true"/> <!-- <- 260214 추가-->
+  <uses-permission android:name="com.oculus.permission.USE_SCENE" />
+  <uses-feature android:name="oculus.software.handtracking" android:required="false" />
+  <uses-permission android:name="com.oculus.permission.HAND_TRACKING" />
+  <uses-permission android:name="horizonos.permission.HEADSET_CAMERA" />
+</manifest>

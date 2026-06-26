@@ -15,7 +15,8 @@ using TMPro;
 public class LaunchFlowController_Scene2 : MonoBehaviour
 {
     [Header("Scene")]
-    public string nextSceneName = "Scene3"; // Scene2의 다음 Scene의 이름
+    public string nextSceneName = "Scene_Test"; // Scene2의 다음 Scene의 이름
+                                                // 현재 지칭하는 Scene_Test는 Scene3의 파일 상 이름
 
     [Header("Head Tracking")]
     public Transform headTransform; // 시야 회전각을 측정할 중심 Camera Rig (CenterEyeAnchor)
